@@ -98,6 +98,10 @@ public final class LocalProbe extends JavaPlugin implements CommandExecutor {
             Arena arena=games.arenas().byId(id,"rc1_"+id);
             arena.settings().set("bots-enabled",true);arena.settings().set("time-limit",120);arenas.put(id,arena);
         }
+        var grinch = arenas.get("grinchhunt").settings();
+        grinch.set("time-limit", 240); grinch.set("timeout-held-min", 3);
+        grinch.set("carry-limit", 2); grinch.set("bank-target", 10);
+        grinch.set("catch-radius", 2.5); grinch.set("catch-hold-seconds", 2.5);
         log("PREPARED arenas="+arenas.size());
     }
     private Arena arena(GameType type) {

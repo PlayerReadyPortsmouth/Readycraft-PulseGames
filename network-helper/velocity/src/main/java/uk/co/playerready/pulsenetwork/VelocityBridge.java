@@ -21,7 +21,7 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-@Plugin(id="pulsenetwork", name="PulseNetwork", version="0.2.8", description="Public chat relay and minigame queue joins", authors={"AurorasChaos (on behalf of Player Ready)"},
+@Plugin(id="pulsenetwork", name="PulseNetwork", version="0.2.9", description="Public chat relay and minigame queue joins", authors={"AurorasChaos (on behalf of Player Ready)"},
         dependencies = {@com.velocitypowered.api.plugin.Dependency(id="floodgate", optional=true),
                 @com.velocitypowered.api.plugin.Dependency(id="luckperms", optional=true)})
 public final class VelocityBridge {
@@ -35,6 +35,7 @@ public final class VelocityBridge {
     private TabService tab;
     private PresenceService presence;
     private Announcer announcer;
+    private AvailabilityService availability;
     private RoleStore roleStore;
     private IdentityResolver.Meta lpMeta = new LuckPermsMeta();
     private NameStyle.Tags tags = NameStyle.Tags.DEFAULT;
@@ -114,6 +115,17 @@ public final class VelocityBridge {
             proxy.getEventManager().register(this, presence);
         }
         var commands = proxy.getCommandManager();
+        reloadAvailability();
+        commands.register(commands.metaBuilder("networkavailability").plugin(this).build(), new SimpleCommand() {
+            @Override public boolean hasPermission(Invocation invocation) { return invocation.source().hasPermission("pulsenetwork.availability.admin"); }
+            @Override public void execute(Invocation invocation) {
+                if (!hasPermission(invocation)) return;
+                if (Arrays.equals(invocation.arguments(), new String[]{"reload"})) {
+                    boolean loaded = reloadAvailability();
+                    invocation.source().sendMessage(Component.text(loaded ? "Backend availability configuration reloaded." : "Availability disabled: invalid configuration; check console."));
+                } else invocation.source().sendMessage(Component.text("Usage: /networkavailability reload"));
+            }
+        });
         if (safeguarding != null && safeguarding.enabled()) safeguarding.register(this);
         commands.register(commands.metaBuilder("queues").plugin(this).build(), (SimpleCommand) invocation -> {
             if (invocation.source() instanceof Player p) showQueues(p, invocation.arguments().length > 0 && invocation.arguments()[0].equalsIgnoreCase("chat"));
@@ -132,6 +144,23 @@ public final class VelocityBridge {
             commands.register(commands.metaBuilder("announce").plugin(this).build(), announcer);
         } catch (IllegalArgumentException e) { logger.error("/announce is unavailable: {}", e.getMessage()); }
         proxy.getScheduler().buildTask(this, this::retryJoins).repeat(Duration.ofSeconds(1)).schedule();
+    }
+    private synchronized boolean reloadAvailability() {
+        if (availability != null) { availability.close(); availability = null; }
+        try {
+            Path path = directory.resolve("availability.properties");
+            if (!Files.exists(path)) Files.writeString(path, "# Owner: Aurora; review 2026-11-26. Runtime kill switch; empty canary-players = all.\nenabled=false\nservers=\ncanary-players=\npoll-seconds=5\ntimeout-seconds=3\noutage-seconds=15\nrecovery-seconds=10\ncooldown-seconds=300\n");
+            Properties values = new Properties();
+            try (var reader = Files.newBufferedReader(path)) { values.load(reader); }
+            var config = AvailabilityConfig.parse(values);
+            if (config.enabled()) {
+                availability = new AvailabilityService(proxy, logger, config, () -> System.nanoTime() / 1_000_000);
+                availability.start(this);
+            }
+            return true;
+        } catch (IOException | IllegalArgumentException failure) {
+            logger.error("Backend availability configuration invalid; announcements disabled."); return false;
+        }
     }
     private void registerRoles(com.velocitypowered.api.command.CommandManager commands, String roleGroups, String hiddenPlayers) {
         if (!proxy.getPluginManager().isLoaded("luckperms")) { logger.info("LuckPerms is not loaded; /role is unavailable."); return; }
@@ -481,6 +510,7 @@ public final class VelocityBridge {
         if (visits.containsKey(id)) reconnectUntil.put(id,System.currentTimeMillis()+300_000); returning.remove(id); pending.remove(id); chatTimes.remove(id); joinTimes.remove(id);
     }
     @Subscribe public void stop(com.velocitypowered.api.event.proxy.ProxyShutdownEvent event) {
+        if (availability != null) availability.close();
         if (presence != null) presence.stopping();
         if (ingress != null) ingress.close();
         if (safeguarding != null) safeguarding.close();

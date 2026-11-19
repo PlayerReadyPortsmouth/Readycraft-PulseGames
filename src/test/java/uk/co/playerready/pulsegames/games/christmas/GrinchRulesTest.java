@@ -27,4 +27,9 @@ class GrinchRulesTest {
         assertFalse(grinchWins(14, 0, 1)); assertFalse(grinchWins(0, 2, 3));
         assertTrue(grinchWins(0, 3, 3)); assertFalse(grinchWins(0, 0, 0));
     }
+    @Test void configuredBalanceUsesTenBankedOrThreeCarriedAndFiftyTickHold() {
+        assertFalse(grinchWins(9, 2, 3, 10)); assertTrue(grinchWins(10, 0, 3, 10));
+        assertTrue(grinchWins(0, 3, 3, 10));
+        assertFalse(tagged(2, 49, 50)); assertTrue(tagged(0, 50, 50)); assertTrue(tagged(3, 0, 50));
+    }
 }

@@ -128,12 +128,12 @@ public final class GrinchHuntGame extends MiniGame implements BotMovement {
             if (index < count) {
                 grinches.add(id); player.setInvisible(true);
                 teleportSpawn(player, "gh.grinch.spawn", index);
-                player.sendMessage(Text.msg("<green>You are the Grinch! Sneak at trees to steal, return to the cave pile. Bank 15, or hold " + heldMinimum() + (heldMinimum() == 1 ? " present" : " presents") + " when time runs out!"));
+                player.sendMessage(Text.msg("<green>You are the Grinch! Sneak at trees to steal, return to the cave pile. Bank " + bankTarget() + ", or hold " + heldMinimum() + (heldMinimum() == 1 ? " present" : " presents") + " when time runs out!"));
                 player.sendMessage(Text.msg("<yellow>Five hotbar abilities. Your eyes appear when revealed. Sneak for faint prints. Heart escape and cave back exit can each save you once."));
             } else {
                 roles.put(id, VillagerRole.values()[villager++ % VillagerRole.values().length]);
                 teleportSpawn(player, "gh.villager.spawn", index - count);
-                player.sendMessage(Text.msg("<gold>Track green footprints! Hit a Grinch three times, or keep sneaking within two blocks for three seconds to tag. Use your gadget and switch roles with the iron nugget."));
+                player.sendMessage(Text.msg("<gold>Track green footprints! Hit a Grinch three times, or keep sneaking within " + catchRadius() + " blocks for " + holdSeconds() + " seconds to tag. Use your gadget and switch roles with the iron nugget."));
             }
             equip(player);
         }
@@ -249,19 +249,19 @@ public final class GrinchHuntGame extends MiniGame implements BotMovement {
         if (!cargo(player).isEmpty() && tick % 6 == 0) at.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, at.clone().add(0, 0.8, 0), 3, 0.2, 0.3, 0.2, 0);
         if (near(at, markers.point("gh.cave.pile"), 2.3) && !cargo(player).isEmpty()) {
             int amount = cargo(player).size(); banked += amount; cargo(player).clear(); game.addScore(player, amount);
-            game.broadcast("<green>The cave pile now holds " + banked + "/15 presents!");
+            game.broadcast("<green>The cave pile now holds " + banked + "/" + bankTarget() + " presents!");
             visuals.sound(at, "delivery", "minecraft:entity.experience_orb.pickup", 0.65f, 1.2f);
-            for (int i = banked - amount; i < banked && i < 15; i++) visuals.spawn(markers.point("gh.cave.pile").clone().add((i % 3 - 1) * 0.6, 0.35 + i / 9 * 0.5, (i / 3 % 3 - 1) * 0.6),
+            for (int i = banked - amount; i < banked && i < bankTarget(); i++) visuals.spawn(markers.point("gh.cave.pile").clone().add((i % 3 - 1) * 0.6, 0.35 + i / 9 * 0.5, (i / 3 % 3 - 1) * 0.6),
                     "christmas_present_green", Material.GREEN_WOOL, 0.5f);
-            if (banked >= 15) { finish(true, "fifteen-presents"); return; }
+            if (banked >= bankTarget()) { finish(true, "bank-target"); return; }
         }
-        if (improved() && player.isSneaking() && cargo(player).size() < 3) {
+        if (improved() && player.isSneaking() && cargo(player).size() < carryLimit()) {
             for (var entry : trees.entrySet()) if (entry.getValue().stock > 0 && near(at, entry.getValue().at, 2.2)) {
                 beacons().rob(id, entry.getKey(), entry.getValue().at, tick + tuning("alarm-tail-seconds", 6, 4, 15) * 20);
                 break;
             }
         }
-        if (player.isSneaking() && tick % 20 == 0 && cargo(player).size() < 3) steal(player);
+        if (player.isSneaking() && tick % 20 == 0 && cargo(player).size() < carryLimit()) steal(player);
         for (Trap trap : new ArrayList<>(traps)) if (near(at, trap.at, 1.5)) {
             reveal(player, 120); player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 50, 2, false, false));
             visuals.remove(trap.display); traps.remove(trap);
@@ -286,7 +286,7 @@ public final class GrinchHuntGame extends MiniGame implements BotMovement {
                 }
                 tree.at.getWorld().spawnParticle(Particle.FIREWORK, tree.at, 10, 1, 1, 1, 0);
                 if (alarm) game.broadcast("<gold>Tree alarm! A present was taken near " + entry.getKey().substring("gh.tree.".length()) + (improved() ? ". Follow the RED beam!" : "."));
-                reveal(player, banked >= 10 ? 50 : 20);
+                reveal(player, banked >= (bankTarget() * 2 + 2) / 3 ? 50 : 20);
                 return;
             }
         }
@@ -294,14 +294,14 @@ public final class GrinchHuntGame extends MiniGame implements BotMovement {
     private void stepVillager(Player player) {
         if (!player.isSneaking()) { holds.remove(player.getUniqueId()); return; }
         Player target = game.alivePlayers().stream().filter(this::activeGrinch)
-                .filter(g -> near(player.getLocation(), g.getLocation(), 2.2) && player.hasLineOfSight(g))
+                .filter(g -> near(player.getLocation(), g.getLocation(), catchRadius()) && player.hasLineOfSight(g))
                 .min(Comparator.comparingDouble(g -> g.getLocation().distanceSquared(player.getLocation()))).orElse(null);
         if (target == null) { holds.remove(player.getUniqueId()); return; }
         Hold hold = holds.get(player.getUniqueId());
         int progress = hold != null && hold.target.equals(target.getUniqueId()) ? hold.ticks + 2 : 2;
         holds.put(player.getUniqueId(), new Hold(target.getUniqueId(), progress));
-        player.sendActionBar(Text.mm("<gold>Tag hold: " + Math.min(100, progress * 100 / 60) + "%"));
-        if (tagged(0, progress)) { holds.remove(player.getUniqueId()); catchGrinch(target, player); }
+        player.sendActionBar(Text.mm("<gold>Tag hold: " + Math.min(100, progress * 100 / holdTicks()) + "%"));
+        if (tagged(0, progress, holdTicks())) { holds.remove(player.getUniqueId()); catchGrinch(target, player); }
     }
     private Ground ground(Location at) {
         if (insideMarkers(at, "gh.path.cleared.")) return Ground.CLEARED;
@@ -558,11 +558,11 @@ public final class GrinchHuntGame extends MiniGame implements BotMovement {
     @Override public void onSecond(int elapsed) {
         if (improved() && elapsed % tuning("hint-interval-seconds", 4, 2, 15) == 0) for (Player player : game.alivePlayers()) {
             if (player.hasMetadata("NPC") || holds.containsKey(player.getUniqueId())) continue;
-            if (activeGrinch(player)) player.sendActionBar(Text.mm("<green>Carry " + cargo(player).size() + "/3 | Cave " + banked + "/15 | " + (cargo(player).size() >= 3 ? "Return to cave pile" : "Sneak beside a tree to steal")));
+            if (activeGrinch(player)) player.sendActionBar(Text.mm("<green>Carry " + cargo(player).size() + "/" + carryLimit() + " | Cave " + banked + "/" + bankTarget() + " | " + (cargo(player).size() >= carryLimit() ? "Return to cave pile" : "Sneak beside a tree to steal")));
             else if (!isGrinch(player)) {
                 Location alarm = treeBeacons == null ? null : treeBeacons.nearest(player.getLocation());
-                if (alarm != null) player.sendActionBar(Text.mm("<red>Tree alarm " + treeBeacons.treeName(alarm) + " | " + GrinchTrail.bearing(player.getLocation(), alarm) + " " + (int) player.getLocation().distance(alarm) + "m | 3 hits or sneak-hold 3s"));
-                else player.sendActionBar(Text.mm("<gold>Follow green footprints | 3 hits or sneak-hold 3s | Use your gadget"));
+                if (alarm != null) player.sendActionBar(Text.mm("<red>Tree alarm " + treeBeacons.treeName(alarm) + " | " + GrinchTrail.bearing(player.getLocation(), alarm) + " " + (int) player.getLocation().distance(alarm) + "m | 3 hits or sneak-hold " + holdSeconds() + "s"));
+                else player.sendActionBar(Text.mm("<gold>Follow green footprints | 3 hits or sneak-hold " + holdSeconds() + "s | Use your gadget"));
             }
         }
         if (game.alivePlayers().isEmpty()) { game.end(List.of(), "empty-village"); return; }
@@ -570,7 +570,7 @@ public final class GrinchHuntGame extends MiniGame implements BotMovement {
         if (game.alivePlayers().stream().noneMatch(p -> !isGrinch(p))) { finish(true, "no-villagers"); return; }
         if (elapsed == timeLimitSeconds() / 2 && banked < 4) game.broadcast("<green>Catch-up cheer: the Grinch gets a little speed to help fill the cave!");
         if (timeLimitSeconds() - elapsed == 30) game.broadcast("<gold>30 seconds! Grinches need " + heldMinimum() + (heldMinimum() == 1 ? " held present" : " held presents") + " at morning; villagers must catch them all!");
-        if (banked >= 10 && elapsed % 15 == 0) {
+        if (banked >= (bankTarget() * 2 + 2) / 3 && elapsed % 15 == 0) {
             for (Player grinch : game.alivePlayers()) if (activeGrinch(grinch)) {
                 grinch.getWorld().playSound(grinch.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1.5f, 1.8f);
                 reveal(grinch, 30);
@@ -580,20 +580,31 @@ public final class GrinchHuntGame extends MiniGame implements BotMovement {
     }
     @Override public void onTimeUp() {
         int carried = game.alivePlayers().stream().filter(this::activeGrinch).mapToInt(p -> cargo(p).size()).sum();
-        finish(grinchWins(banked, carried, heldMinimum()), "christmas-morning");
+        finish(grinchWins(banked, carried, heldMinimum(), bankTarget()), "christmas-morning");
     }
+    private int carryLimit() { return Math.max(1, Math.min(6, game.arena().settings().getInt("carry-limit", 3))); }
+    private int bankTarget() { return Math.max(1, Math.min(60, game.arena().settings().getInt("bank-target", 15))); }
+    private double catchRadius() {
+        double value = game.arena().settings().getDouble("catch-radius", 2.2);
+        return Double.isFinite(value) ? Math.max(1, Math.min(4, value)) : 2.2;
+    }
+    private int holdTicks() {
+        double value = game.arena().settings().getDouble("catch-hold-seconds", 3);
+        return Double.isFinite(value) ? (int)Math.round(Math.max(.5, Math.min(10, value)) * 20) : 60;
+    }
+    private String holdSeconds() { return new java.math.BigDecimal(holdTicks()).divide(java.math.BigDecimal.valueOf(20)).stripTrailingZeros().toPlainString(); }
     private int heldMinimum() { return Math.max(1, Math.min(15, game.arena().settings().getInt("timeout-held-min", 1))); }
     @Override public String phaseCountdown() {
-        return (improved() ? "Cave " + banked + "/15 | Morning in " : "Christmas morning in ")
+        return (improved() ? "Cave " + banked + "/" + bankTarget() + " | Morning in " : "Christmas morning in ")
                 + Math.max(0, timeLimitSeconds() - tick / 20) + "s";
     }
     @Override public EndSummary endSummary(List<Player> winners) {
-        if (winners.isEmpty()) return new EndSummary("Grinch Hunt is over", "No winner this time", List.of("<gold>Cave presents: " + banked + "/15"));
+        if (winners.isEmpty()) return new EndSummary("Grinch Hunt is over", "No winner this time", List.of("<gold>Cave presents: " + banked + "/" + bankTarget()));
         boolean grinchWin = winners.stream().anyMatch(this::isGrinch);
         int held = game.alivePlayers().stream().filter(this::activeGrinch).mapToInt(p -> cargo(p).size()).sum();
         return new EndSummary(grinchWin ? "A very Grinchy Christmas!" : "Christmas is saved!",
-                grinchWin ? banked >= 15 ? "15 presents banked in the cave" : outcomeReason.equals("no-villagers") ? "No villagers remain in the hunt" : held + (held == 1 ? " present" : " presents") + " still held at morning" : "The village celebrates together",
-                List.of("<gold>Cave presents: " + banked + "/15", "<yellow>Still carried: " + held, mvp("Present Pilferer", stolen), mvp("Village Tracker", tags), mvp("Christmas Saver", recovered)));
+                grinchWin ? banked >= bankTarget() ? bankTarget() + " presents banked in the cave" : outcomeReason.equals("no-villagers") ? "No villagers remain in the hunt" : held + (held == 1 ? " present" : " presents") + " still held at morning" : "The village celebrates together",
+                List.of("<gold>Cave presents: " + banked + "/" + bankTarget(), "<yellow>Still carried: " + held, mvp("Present Pilferer", stolen), mvp("Village Tracker", tags), mvp("Christmas Saver", recovered)));
     }
     private String mvp(String title, Map<UUID, Integer> scores) {
         return scores.entrySet().stream().max(Map.Entry.comparingByValue()).map(entry -> "<green>" + title + ": " + game.players().stream()
@@ -652,12 +663,12 @@ public final class GrinchHuntGame extends MiniGame implements BotMovement {
     @Override public List<String> sidebar(Player player) {
         List<String> lines = new ArrayList<>();
         lines.add(isGrinch(player) ? "<green>Role: Grinch" : "<gold>Role: " + roles.getOrDefault(player.getUniqueId(), VillagerRole.TRACKER).name().replace('_', ' '));
-        lines.add("<gold>Cave presents: " + banked + "/15"); lines.add(phaseCountdown());
+        lines.add("<gold>Cave presents: " + banked + "/" + bankTarget()); lines.add(phaseCountdown());
         if (caught.contains(player.getUniqueId())) lines.add("<gray>Caught! Watching the village");
-        else if (isGrinch(player)) { lines.add("<green>Carrying: " + cargo(player).size() + "/3"); lines.add("<gray>Tag hits: " + hits.getOrDefault(player.getUniqueId(), 0) + "/3");
-            lines.add(cargo(player).size() >= 3 ? "<yellow>Return to the cave pile" : "<yellow>Sneak at a tree to steal"); }
+        else if (isGrinch(player)) { lines.add("<green>Carrying: " + cargo(player).size() + "/" + carryLimit()); lines.add("<gray>Tag hits: " + hits.getOrDefault(player.getUniqueId(), 0) + "/3");
+            lines.add(cargo(player).size() >= carryLimit() ? "<yellow>Return to the cave pile" : "<yellow>Sneak at a tree to steal"); }
         else { lines.add(improved() ? "<red>RED beam = tree alarm" : "<aqua>Follow fresh green footprints");
-            if (improved()) lines.add("<aqua>Follow green footprints"); lines.add("<gray>3 hits or sneak-hold 3s"); }
+            if (improved()) lines.add("<aqua>Follow green footprints"); lines.add("<gray>3 hits or sneak-hold " + holdSeconds() + "s"); }
         return lines;
     }
 
@@ -670,7 +681,7 @@ public final class GrinchHuntGame extends MiniGame implements BotMovement {
 
     @Override public Location botDestination(Player bot) {
         if (activeGrinch(bot)) {
-            if (cargo(bot).size() >= 3) return markers.point("gh.cave.pile");
+            if (cargo(bot).size() >= carryLimit()) return markers.point("gh.cave.pile");
             Location tree = trees.values().stream().filter(t -> t.stock > 0).map(t -> t.at)
                     .min(Comparator.comparingDouble(at -> bot.getLocation().distanceSquared(at))).orElse(null);
             return tree != null ? tree.clone() : markers.point("gh.cave.pile");
@@ -690,17 +701,17 @@ public final class GrinchHuntGame extends MiniGame implements BotMovement {
     @Override public void botTick(Player bot, long ignored, BotDifficulty difficulty) {
         if (ended || !game.isActive(bot)) return;
         if (activeGrinch(bot)) {
-            bot.setSneaking(cargo(bot).size() < 3 && trees.values().stream().anyMatch(t -> t.stock > 0 && near(bot.getLocation(), t.at, 2.2)));
+            bot.setSneaking(cargo(bot).size() < carryLimit() && trees.values().stream().anyMatch(t -> t.stock > 0 && near(bot.getLocation(), t.at, 2.2)));
             return;
         }
         Player target = visibleGrinch(bot);
-        boolean inReach = target != null && near(bot.getLocation(), target.getLocation(), 2.2);
+        boolean inReach = target != null && near(bot.getLocation(), target.getLocation(), catchRadius());
         bot.setSneaking(inReach);
         if (inReach && tick >= nextBotTag.getOrDefault(bot.getUniqueId(), 0)) {
             nextBotTag.put(bot.getUniqueId(), tick + difficulty.meleeDelayTicks());
             bot.swingMainHand();
             bot.attack(target); // Ordinary damage event enforces the three-hit, immunity and heart rules.
         }
-        // The ordinary three-second hold is also resolved by stepVillager.
+        // The configured continuous hold is also resolved by stepVillager.
     }
 }
