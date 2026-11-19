@@ -14,7 +14,7 @@ PulseContent lives in `ReadyCraft-PulseAddon/plugins/pulse-content`.
 2. Install the jar in an isolated Paper server. Keep existing hub configuration.
 3. `plugins/PulseGames/seasons.yml` starts `enabled: false`. Enable it explicitly,
    optionally restrict `canary-players` to tester UUIDs, then `/season reload`.
-4. `/season preview christmas` is read-only. `/season set christmas` persists the
+4. `/pulsegames:season preview christmas` is read-only. `/pulsegames:season set christmas` persists the
    calendar override; `/season clear` resumes the calendar. Neither bypasses `enabled`.
 5. Build each small flat map: `/admin games setup christmas-test presentpanic` and
    `/admin games setup christmas-test grinchhunt`. These create new worlds named
@@ -150,3 +150,101 @@ engine and economy), jar build and schematic export. Independent
 The initial180-test run exposed3 issues; the scoped seasonal admission guard,
 earned-only catalogue expectation and no-server sound fixture were corrected before
 this final pass. No client/server gameplay or production deployment was performed.
+
+## 0.11.3 readability trial — Aurora, 19 November
+
+Attribution: **AurorasChaos (on behalf of Player Ready)**.
+
+Runtime config in `config.yml`: `christmas-guidance.grinchhunt.enabled` and
+`christmas-guidance.presentpanic.enabled`, both default **false**. Their
+`canary-players` lists take UUID strings; empty means everyone once enabled.
+Use `/admin games reload` (legacy `/pulse reload`) after editing. The Grinch gate
+requires every human in the round to be eligible because clues are public.
+Present Panic guidance is per player. Owner Aurora; review 3 December 2026; remove
+the temporary gates after physical Java/Bedrock acceptance and stable rollout.
+The seasonal calendar and its existing player allowlist still apply.
+
+### Grinch Hunt
+
+A temporary real red beacon sits above the robbed tree canopy: air-only 3×3 iron
+base, beacon, red glass, in a disposable round clone only. The template is never
+modified. A red particle column covers beacon warm-up/fallback; a native beacon
+can take four seconds to activate, so the alarm lasts six seconds after the last
+robbery activity and switches immediately to the next target tree. Per-Grinch
+leases preserve a shared tree's beam while another Grinch still uses it. Catch,
+quit, round end and plugin cleanup restore the original air; crashed clones are
+purged by WorldService on boot. Replacement blocks are not erased by cleanup.
+Native beacons work on Java and Bedrock through Geyser, subject to client chunk
+visibility. Alarm text names the tree with relative bearing and distance even
+when its chunk is outside the client's render distance.
+
+The improved footprints are vanilla dust soles, no display entity or resource
+pack required. They sample collision tops (including slabs, snow and carpets),
+float 0.09 blocks above them (snow uses its visible layer top), face travel, and refuse fluids, waterlogged blocks,
+unsupported ground and occupied space. Only active Grinches create them, including
+their deliberate decoy ability. Trail points are rechecked during rendering.
+At most 155 prints remain; stealth shortens and reduces them.
+
+Applied tuning (three groups, all configurable):
+
+1. `christmas-guidance.grinchhunt.footprint-spacing` **1.1 blocks** in improved
+   mode (legacy arena setting remains 2.5); a continuous trail is easier to read.
+2. `christmas-guidance.grinchhunt.footprint-lifetime-{fresh,cleared,indoors}-seconds`
+   **30 / 20 / 10**, fading over their final 40%; avoids following stale trails
+   for 90 seconds. Stealth divides those lifetimes by three.
+3. Alarm cooldown **3 seconds**, alarm volume **1.0**, HUD reminder interval
+   **4 seconds**; fewer repeated bells/chat lines and clearer immediate objectives.
+   Config keys: `alarm-cooldown-seconds`, `alarm-volume`, `alarm-tail-seconds`,
+   `hint-interval-seconds`.
+
+Remaining balance choices for Aurora (not applied):
+
+- Shorten round 300 → 240 seconds if the full-map hunt drags; retain 300 until
+  played travel times are known.
+- Raise timeout-held-min 1 → 3 to require a meaningful final haul; this makes a
+  Grinch victory harder and needs a mixed-skill playtest.
+- Reduce carry 3 → 2 or adjust bank target 15 after testing the full map; more
+  cave trips would make pursuits matter but may disadvantage small groups.
+- Adjust catch radius 2.2 → 2.5 or hold 3 → 2.5 seconds only after touch-input
+  testing. Base speed 0.2 / catch-up 0.23 and three melee hits are retained.
+
+### Present Panic
+
+Read the current order on your bossbar, sidebar and hotbar order slip:
+**coloured toy → same named paper → your team's named bow**. Existing map recipes
+and station markers are preserved; there is no arbitrary GOLD bow station where
+the map only has team bows. The slip sits in slot 6, paper swatch in slot 7, bow
+item swatch in slot 8 (one-based player slots). Carried toy names/lore mark paper
+and bow done/missing. Colour names and distinct symbols accompany every colour.
+
+Floating armour-stand text with vanilla item/block icons labels paper, bow, pickup
+and sleigh stations. Only your next objective sparkles and receives a particle
+column/trail; the others keep neutral labels. The action bar gives your next step
+with arrow and metres. A title and one-screen tutorial appear at start; a first-play
+one-line tip is remembered. `/play help`, `/play presentpanic help`, or using the
+order slip shows the instructions again.
+
+Wrong paper or another team's bow gives a named correction and quiet sound, with
+no cargo loss. Guided players must finish matching paper **and** their team bow
+before delivery; unfinished toys stay safe. The flag-off path retains legacy
+partial-delivery scoring. Armour-stand labels, vanilla inventory items, plain
+coloured text, bossbars and particles provide Geyser-compatible guidance. Physical
+Bedrock rendering and touch/audio feel remain human acceptance checks.
+
+### Aurora's test route
+
+Outside the season run **`/pulsegames:season set christmas`**: PulseAddon owns the
+plain `/season` command. Clear with `/pulsegames:season clear` afterwards.
+
+1. `/play grinchhunt`; start with another trial player or bots. As Grinch, sneak
+   at a tree; villagers should see red particles immediately, then the real beam.
+   Move to another tree; the alarm follows. Check catch/end cleanup.
+2. Walk and sneak over full blocks, slabs, snow layers and carpets; prints should
+   sit above each surface, face travel and fade. Villagers leave no prints.
+3. `/play presentpanic`: read the title and `/play help`, grab a toy, follow its
+   named paper then your named bow then your sleigh. Check slip/lore at every step.
+   Try wrong paper and another team's bow: named correction, no lost toy.
+4. Repeat on a physical Bedrock client: readable labels/colours, particle direction,
+   beams, tap-to-toggle wrapping, inventory recipe, no colour-only instructions.
+5. End each game, return to lobby, rejoin and verify no leftover labels, bossbars
+   or beam structures. Full-map balance changes above await Aurora's choices.

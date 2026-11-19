@@ -65,6 +65,7 @@ try:
     threading.Thread(target=pump,args=(client,server/'client-console.log',client_lines),daemon=True).start()
     wait_for('RC1_CLIENT_READY',timeout=45,source=client_lines)
     command('rc1 prepare'); wait_for('RC1 PREPARED',timeout=180)
+    command('rc1 guidancechecks'); wait_for('RC1 GUIDANCE_CHECKS PASS',timeout=20)
     n=len(lines);command('rc1 catalogue')
     catalogue=wait_for('RC1 CATALOGUE',n).split('RC1 CATALOGUE ',1)[1].strip().split(',')
     selected=args.games.split(',') if args.games else ['presentpanic','grinchhunt']+[g for g in catalogue if g not in ('presentpanic','grinchhunt')]
@@ -91,12 +92,15 @@ try:
             pause(min(10,duration-elapsed)); elapsed+=min(10,duration-elapsed)
             command('rc1 sample'); pause(.3)
             if any('RC1 STATE '+game+' RESETTING' in line for line in lines[n:]): break
-        command('rc1 timeout');pause(6);command('rc1 sample');pause(.3)
+        command('rc1 guidance'); pause(.3); command('rc1 timeout');pause(6);command('rc1 sample');pause(.3)
         observed=lines[n:]
         result={'game':game,'running':any('RC1 STATE '+game+' RUNNING' in l for l in observed),
                 'controller':'supported' if any('controller=supported' in l for l in observed) else 'lifecycle-only',
                 'samples':[l.strip() for l in observed if 'RC1 SAMPLE' in l],
+                'guidance':[l.strip() for l in observed if any(key in l for key in ('RC1 GUIDANCE ', 'RC1 RECIPE_PATH'))],
                 'errors':[l.strip() for l in observed if any(e in l for e in ('SEVERE','Exception','Bot controller failed','RC1 PROBE FAILED'))]}
+        if game == 'presentpanic' and not any('RECIPE_PATH PASS' in l for l in observed):
+            result['errors'].append('Human recipe guidance path did not deliver')
         if game == 'presentpanic' and not any(re.search(r'delivered=\{[^}]', l) for l in result['samples']):
             result['errors'].append('Seasonal objective check failed: no bot delivery observed')
         if game == 'grinchhunt' and not any(re.search(r'banked=[1-9]|caught=\[[^]]', l) for l in result['samples']):
