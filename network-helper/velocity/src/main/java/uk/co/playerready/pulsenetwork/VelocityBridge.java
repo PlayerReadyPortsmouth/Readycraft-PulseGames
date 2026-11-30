@@ -21,7 +21,7 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-@Plugin(id="pulsenetwork", name="PulseNetwork", version="0.2.9", description="Public chat relay and minigame queue joins", authors={"AurorasChaos (on behalf of Player Ready)"},
+@Plugin(id="pulsenetwork", name="PulseNetwork", version="0.2.10", description="Public chat relay and minigame queue joins", authors={"AurorasChaos (on behalf of Player Ready)"},
         dependencies = {@com.velocitypowered.api.plugin.Dependency(id="floodgate", optional=true),
                 @com.velocitypowered.api.plugin.Dependency(id="luckperms", optional=true)})
 public final class VelocityBridge {
@@ -127,6 +127,15 @@ public final class VelocityBridge {
             }
         });
         if (safeguarding != null && safeguarding.enabled()) safeguarding.register(this);
+        linkPrompt = new LinkPrompt(directory.resolve("link-prompt.properties"));
+        commands.register(commands.metaBuilder("linkprompt").plugin(this).build(), (SimpleCommand) invocation -> {
+            if (!(invocation.source() instanceof Player p)) return;
+            String a = invocation.arguments().length > 0 ? invocation.arguments()[0] : "";
+            if (a.equalsIgnoreCase("off") || a.equalsIgnoreCase("on")) {
+                linkPrompt.off(p.getUniqueId(), a.equalsIgnoreCase("off"));
+                p.sendMessage(Component.text(a.equalsIgnoreCase("off") ? "Link reminders hidden. /linkprompt on brings them back." : "Link reminders back on (once a day).", NamedTextColor.GRAY));
+            } else p.sendMessage(Component.text("Usage: /linkprompt off|on. To link accounts use /linkaccount.", NamedTextColor.GRAY));
+        });
         commands.register(commands.metaBuilder("queues").plugin(this).build(), (SimpleCommand) invocation -> {
             if (invocation.source() instanceof Player p) showQueues(p, invocation.arguments().length > 0 && invocation.arguments()[0].equalsIgnoreCase("chat"));
         });
@@ -403,8 +412,21 @@ public final class VelocityBridge {
             }
         });
     }
+    private LinkPrompt linkPrompt;
+    /** Once a day, tell unlinked players about /linkaccount (only when Floodgate is present). */
+    private void promptLink(Player player) {
+        if (linkPrompt == null || proxy.getPluginManager().getPlugin("floodgate").isEmpty()) return;
+        proxy.getScheduler().buildTask(this, () -> {
+            try {
+                var state = LinkCheck.of(player.getUniqueId());
+                if (state == LinkCheck.State.LINKED || !player.isActive() || !linkPrompt.due(player.getUniqueId(), System.currentTimeMillis())) return;
+                player.sendMessage(Component.text(LinkPrompt.message(state == LinkCheck.State.UNLINKED_BEDROCK), NamedTextColor.AQUA));
+            } catch (LinkageError | RuntimeException e) { logger.debug("link prompt skipped: {}", e.toString()); }
+        }).delay(Duration.ofSeconds(6)).schedule();
+    }
     @Subscribe public void connected(ServerPostConnectEvent event) {
-        Player player = event.getPlayer(); Pending request = pending.get(player.getUniqueId());
+        Player player = event.getPlayer();
+        if (event.getPreviousServer() == null) promptLink(player); Pending request = pending.get(player.getUniqueId());
         Visit visit = visits.get(player.getUniqueId());
         if (visit != null && cancelledGroups.containsKey(visit.request()) && player.getCurrentServer()
                 .filter(c -> c.getServerInfo().getName().equals(visit.destination())).isPresent()) { returnHome(player, visit); return; }
