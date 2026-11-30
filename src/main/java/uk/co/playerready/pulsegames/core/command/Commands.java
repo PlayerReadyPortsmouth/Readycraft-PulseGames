@@ -89,6 +89,10 @@ public final class Commands implements CommandExecutor, TabCompleter {
             plugin.gameMenu().openGames(player);
             return;
         }
+        if (args[0].equalsIgnoreCase("help") || args[0].equalsIgnoreCase("presentpanic") && args.length > 1 && args[1].equalsIgnoreCase("help")) {
+            uk.co.playerready.pulsegames.games.christmas.PresentGuidance.howToPlay(player);
+            return;
+        }
         GameType type = plugin.registry().get(args[0]);
         if (type == null) {
             player.sendMessage(Text.msg("<red>Unknown game. Try: <yellow>"
@@ -188,7 +192,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
             }
             case "play" -> {
                 if (args.length == 1) {
-                    return plugin.registry().all().stream().map(GameType::id)
+                    return java.util.stream.Stream.concat(java.util.stream.Stream.of("help"), plugin.registry().all().stream().map(GameType::id))
                             .filter(id -> id.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
                 }
                 if (args.length == 2) {

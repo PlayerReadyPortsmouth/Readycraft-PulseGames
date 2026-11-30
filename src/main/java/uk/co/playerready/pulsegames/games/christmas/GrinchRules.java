@@ -14,8 +14,12 @@ public final class GrinchRules {
         return sneaking ? size * 0.55f : size;
     }
     public static int grinchCount(int players) { return players >= 12 ? 2 : 1; }
-    public static boolean tagged(int hits, int heldTicks) { return hits >= 3 || heldTicks >= 60; }
+    public static boolean tagged(int hits, int heldTicks) { return tagged(hits, heldTicks, 60); }
+    public static boolean tagged(int hits, int heldTicks, int requiredTicks) { return hits >= 3 || heldTicks >= Math.max(10, requiredTicks); }
     public static boolean grinchWins(int banked, int carried, int heldMinimum) {
-        return banked >= 15 || carried >= Math.max(1, heldMinimum);
+        return grinchWins(banked, carried, heldMinimum, 15);
+    }
+    public static boolean grinchWins(int banked, int carried, int heldMinimum, int bankTarget) {
+        return banked >= Math.max(1, bankTarget) || carried >= Math.max(1, heldMinimum);
     }
 }

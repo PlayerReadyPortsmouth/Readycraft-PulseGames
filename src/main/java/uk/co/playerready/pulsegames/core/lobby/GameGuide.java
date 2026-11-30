@@ -19,8 +19,8 @@ final class GameGuide {
             case "presentpanic" -> List.of("Grab a toy from a conveyor.",
                     "Match its named colour at a paper bench. Sneak, or use a carried toy to toggle wrapping.",
                     "Sneak at your bow bench, then walk to your team's sleigh. Matching paper: 3; with bow: 6. Final 30 seconds: double points.");
-            case "grinchhunt" -> List.of("Grinch: sneak at trees, carry up to 3, bank 15 in the cave. At morning, hold at least one present to win (map settings may raise this).",
-                    "Villager: follow green footprints and tree alarms. Tag with 3 hits or a 3-second sneak hold nearby.",
+            case "grinchhunt" -> List.of("Grinch: sneak at trees, then bank presents in the cave. Your round shows the carry limit, bank target and team-held minimum at morning.",
+                    "Villager: follow green footprints and tree alarms. Tag with 3 hits or the round's continuous sneak hold nearby.",
                     "Use your held gadget. Villagers use the iron nugget to change role. Each Grinch has one heart escape.");
             default -> List.of(game.card().title(), game.card().subtitle(), game.card().tip());
         };

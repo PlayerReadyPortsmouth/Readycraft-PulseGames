@@ -1,11 +1,29 @@
 # Minigames development and play-test tracker
 
-Last updated: 17 November 2026. Owner: Aurora. Agents should update this file as
+Last updated: 19 November 2026. Owner: Aurora. Agents should update this file as
 work and player feedback arrive; keep it in the PulseGames repository.
 
 Readable report: [HTML](MINIGAMES-TRACKER.html) · [PDF](MINIGAMES-TRACKER.pdf).
 After editing this source, regenerate both exports with
 `node tools/render-minigames-tracker.mjs --pdf`; see [update instructions](tools/TRACKER-README.md).
+
+## 19 November — Grinch Hunt and Present Panic clarity (0.11.3 on MinigamesTest)
+
+Aurora reports Grinch footprints appear in the floor, asks for a robbed-tree beacon,
+and finds Present Panic's destination, steps and paper/bow recipes unclear.
+Candidate adds native red beacon alarms, collision-aware fading dust footprints,
+config-backed trail/audio/HUD tuning, recipe slips and colour swatches, named
+station icons, personal next-step particles/directions and forgiving corrections.
+Both features default off with UUID canaries. Balance options and physical-client
+acceptance are in [Christmas guide](docs/CHRISTMAS.md). Authorised deployment target:
+**MinigamesTest only**; build/local-flow/deployment evidence is recorded at
+`/home/ara/Projects/Ready/ops/grinch-hunt-tweaks-2026-11-19/RECORD.md`.
+Deployed to MinigamesTest at 17:03–17:05 UTC after a 60-second warning and jar/config
+backup. Source defaults off; both trial gates enabled for the existing two seasonal
+UUIDs. Build/unit tests: 1,432 passed. Two local Paper rounds, real beacon activation
+and restoration, footprint surfaces, wrong-paper/full-recipe delivery and cleanup
+passed with zero errors. Target enabled cleanly; physical Java/Bedrock rendering,
+touch/audio feel and full-map balance remain unaccepted. Attribution: AurorasChaos (on behalf of Player Ready).
 
 ## 17 November - RCD combined test release candidate
 

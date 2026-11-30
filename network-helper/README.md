@@ -460,3 +460,59 @@ These adapters preserve installed-plugin behaviour; no mute/ignore database is c
 between servers. Full human crossplay/moderation acceptance remains required.
 
 Plugin authorship from this version: AurorasChaos, on behalf of Player Ready.
+
+## Backend recovery announcements (Velocity 0.2.9)
+
+Owner: Aurora. Review 26 November 2026; retain the runtime kill switch for operations.
+Attribution: AurorasChaos (on behalf of Player Ready).
+
+`plugins/pulsenetwork/availability.properties` is independent of the private bridge configuration.
+Default disabled. `/networkavailability reload` (proxy console or
+`pulsenetwork.availability.admin`) closes the old monitor and reloads only these settings.
+Reloading resets health baselines and cooldowns; it never announces an already-up server.
+A jar update still requires a proxy restart; `/velocity reload` only reloads velocity.toml.
+
+```properties
+enabled=false
+servers=lobby,survival,minigames,minigamestest,survivaltest,creative,skyblock,sessions,aoc
+# Empty = everyone; set comma-separated UUIDs for a recipient canary.
+canary-players=
+name.lobby=Lobby
+name.survival=Survival
+name.minigames=Minigames
+name.minigamestest=Minigames Test
+name.survivaltest=Survival Test
+name.creative=Creative
+name.skyblock=SkyBlock
+name.sessions=Sessions
+name.aoc=Create
+poll-seconds=5
+timeout-seconds=3
+outage-seconds=15
+recovery-seconds=10
+cooldown-seconds=300
+message=✔ {name} is back online!
+button=[Click to join]
+hover=Join {name}: {command}
+bedrock=Type {command}
+```
+
+UTF-8 properties; text is literal (no markup or command parsing). Java gets an exact
+`/server <registered-name>` click and hover plus command fallback. Bedrock gets an
+explicit plain command; Floodgate API handles linked accounts, UUID fallback handles
+unlinked Floodgate accounts if that API is unavailable. Recipient must currently be
+on another backend; this feature does not expand the chat backend allowlist.
+
+Each registered backend is pinged asynchronously with a timeout and at most one ping
+in flight. A successful initial ping arms its baseline silently. Short failures reset,
+real outages require stable recovery, and cooldown suppresses repeat announcements
+without queuing a delayed line. A backend offline at proxy boot does not announce its
+first successful ping. Missing registration is treated as unavailable; registering a
+server is not proof that it accepts connections. Shutdown cancels the monitor and
+late probe completions are ignored. No automatic transfers or remembered rejoin prompts.
+
+Release: back up the active proxy jar and config, verify the built jar checksum,
+stop through ready-gamed, swap only while stopped, start and inspect logs. Use an
+after-22:00 UK zero-player window; fail/defer if the player probe is unknown or occupied.
+Then restart MinigamesTest with a 60-second warning and check one recovery line on
+another backend. Offline acceptance uses a disposable Velocity + two Paper servers.

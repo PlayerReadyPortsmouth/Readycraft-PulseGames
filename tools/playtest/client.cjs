@@ -8,3 +8,10 @@ bot.on('windowOpen', window => setTimeout(() => console.log('WINDOW ' + JSON.str
 bot.on('error', error => console.log('CLIENT_ERROR ' + error.message));
 bot.on('kicked', reason => console.log('CLIENT_KICKED ' + JSON.stringify(reason)));
 process.on('SIGTERM', () => { bot.quit(); setTimeout(()=>process.exit(),500); });
+
+// Capture decoded protocol delivery, without claiming a rendered Java/Bedrock visual check.
+const guidancePackets = new Map();
+for (const kind of ['action_bar', 'set_title_text', 'boss_bar']) bot._client.on(kind, packet => {
+  const value = JSON.stringify(packet);
+  if (guidancePackets.get(kind) !== value) { guidancePackets.set(kind, value); console.log('GUIDANCE_PACKET ' + kind + ' ' + value); }
+});

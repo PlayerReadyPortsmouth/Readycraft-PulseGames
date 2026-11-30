@@ -21,7 +21,7 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-@Plugin(id="pulsenetwork", name="PulseNetwork", version="0.2.8", description="Public chat relay and minigame queue joins", authors={"AurorasChaos (on behalf of Player Ready)"},
+@Plugin(id="pulsenetwork", name="PulseNetwork", version="0.2.11", description="Public chat relay and minigame queue joins", authors={"AurorasChaos (on behalf of Player Ready)"},
         dependencies = {@com.velocitypowered.api.plugin.Dependency(id="floodgate", optional=true),
                 @com.velocitypowered.api.plugin.Dependency(id="luckperms", optional=true)})
 public final class VelocityBridge {
@@ -35,6 +35,7 @@ public final class VelocityBridge {
     private TabService tab;
     private PresenceService presence;
     private Announcer announcer;
+    private AvailabilityService availability;
     private RoleStore roleStore;
     private IdentityResolver.Meta lpMeta = new LuckPermsMeta();
     private NameStyle.Tags tags = NameStyle.Tags.DEFAULT;
@@ -114,7 +115,27 @@ public final class VelocityBridge {
             proxy.getEventManager().register(this, presence);
         }
         var commands = proxy.getCommandManager();
+        reloadAvailability();
+        commands.register(commands.metaBuilder("networkavailability").plugin(this).build(), new SimpleCommand() {
+            @Override public boolean hasPermission(Invocation invocation) { return invocation.source().hasPermission("pulsenetwork.availability.admin"); }
+            @Override public void execute(Invocation invocation) {
+                if (!hasPermission(invocation)) return;
+                if (Arrays.equals(invocation.arguments(), new String[]{"reload"})) {
+                    boolean loaded = reloadAvailability();
+                    invocation.source().sendMessage(Component.text(loaded ? "Backend availability configuration reloaded." : "Availability disabled: invalid configuration; check console."));
+                } else invocation.source().sendMessage(Component.text("Usage: /networkavailability reload"));
+            }
+        });
         if (safeguarding != null && safeguarding.enabled()) safeguarding.register(this);
+        linkPrompt = new LinkPrompt(directory.resolve("link-prompt.properties"));
+        commands.register(commands.metaBuilder("linkprompt").plugin(this).build(), (SimpleCommand) invocation -> {
+            if (!(invocation.source() instanceof Player p)) return;
+            String a = invocation.arguments().length > 0 ? invocation.arguments()[0] : "";
+            if (a.equalsIgnoreCase("off") || a.equalsIgnoreCase("on")) {
+                linkPrompt.off(p.getUniqueId(), a.equalsIgnoreCase("off"));
+                p.sendMessage(Component.text(a.equalsIgnoreCase("off") ? "Link reminders hidden. /linkprompt on brings them back." : "Link reminders back on (once a day).", NamedTextColor.GRAY));
+            } else p.sendMessage(Component.text("Usage: /linkprompt off|on. To link accounts: /linkaccount <Bedrock gamertag> on Java, then /linkaccount <Java username> <code> on Bedrock.", NamedTextColor.GRAY));
+        });
         commands.register(commands.metaBuilder("queues").plugin(this).build(), (SimpleCommand) invocation -> {
             if (invocation.source() instanceof Player p) showQueues(p, invocation.arguments().length > 0 && invocation.arguments()[0].equalsIgnoreCase("chat"));
         });
@@ -132,6 +153,23 @@ public final class VelocityBridge {
             commands.register(commands.metaBuilder("announce").plugin(this).build(), announcer);
         } catch (IllegalArgumentException e) { logger.error("/announce is unavailable: {}", e.getMessage()); }
         proxy.getScheduler().buildTask(this, this::retryJoins).repeat(Duration.ofSeconds(1)).schedule();
+    }
+    private synchronized boolean reloadAvailability() {
+        if (availability != null) { availability.close(); availability = null; }
+        try {
+            Path path = directory.resolve("availability.properties");
+            if (!Files.exists(path)) Files.writeString(path, "# Owner: Aurora; review 2026-11-26. Runtime kill switch; empty canary-players = all.\nenabled=false\nservers=\ncanary-players=\npoll-seconds=5\ntimeout-seconds=3\noutage-seconds=15\nrecovery-seconds=10\ncooldown-seconds=300\n");
+            Properties values = new Properties();
+            try (var reader = Files.newBufferedReader(path)) { values.load(reader); }
+            var config = AvailabilityConfig.parse(values);
+            if (config.enabled()) {
+                availability = new AvailabilityService(proxy, logger, config, () -> System.nanoTime() / 1_000_000);
+                availability.start(this);
+            }
+            return true;
+        } catch (IOException | IllegalArgumentException failure) {
+            logger.error("Backend availability configuration invalid; announcements disabled."); return false;
+        }
     }
     private void registerRoles(com.velocitypowered.api.command.CommandManager commands, String roleGroups, String hiddenPlayers) {
         if (!proxy.getPluginManager().isLoaded("luckperms")) { logger.info("LuckPerms is not loaded; /role is unavailable."); return; }
@@ -374,8 +412,21 @@ public final class VelocityBridge {
             }
         });
     }
+    private LinkPrompt linkPrompt;
+    /** Once a day, tell unlinked players about /linkaccount (only when Floodgate is present). */
+    private void promptLink(Player player) {
+        if (linkPrompt == null || proxy.getPluginManager().getPlugin("floodgate").isEmpty()) return;
+        proxy.getScheduler().buildTask(this, () -> {
+            try {
+                var state = LinkCheck.of(player.getUniqueId());
+                if (state == LinkCheck.State.LINKED || !player.isActive() || !linkPrompt.due(player.getUniqueId(), System.currentTimeMillis())) return;
+                player.sendMessage(Component.text(LinkPrompt.message(state == LinkCheck.State.UNLINKED_BEDROCK), NamedTextColor.AQUA));
+            } catch (LinkageError | RuntimeException e) { logger.debug("link prompt skipped: {}", e.toString()); }
+        }).delay(Duration.ofSeconds(6)).schedule();
+    }
     @Subscribe public void connected(ServerPostConnectEvent event) {
-        Player player = event.getPlayer(); Pending request = pending.get(player.getUniqueId());
+        Player player = event.getPlayer();
+        if (event.getPreviousServer() == null) promptLink(player); Pending request = pending.get(player.getUniqueId());
         Visit visit = visits.get(player.getUniqueId());
         if (visit != null && cancelledGroups.containsKey(visit.request()) && player.getCurrentServer()
                 .filter(c -> c.getServerInfo().getName().equals(visit.destination())).isPresent()) { returnHome(player, visit); return; }
@@ -481,6 +532,7 @@ public final class VelocityBridge {
         if (visits.containsKey(id)) reconnectUntil.put(id,System.currentTimeMillis()+300_000); returning.remove(id); pending.remove(id); chatTimes.remove(id); joinTimes.remove(id);
     }
     @Subscribe public void stop(com.velocitypowered.api.event.proxy.ProxyShutdownEvent event) {
+        if (availability != null) availability.close();
         if (presence != null) presence.stopping();
         if (ingress != null) ingress.close();
         if (safeguarding != null) safeguarding.close();

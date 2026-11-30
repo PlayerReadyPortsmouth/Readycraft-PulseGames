@@ -12,7 +12,7 @@ commands:
     permission: pulsegames.admin
   play:
     description: Join a minigame.
-    usage: /play <game> [mode]
+    usage: /play <game> [mode] | /play help
   party:
     description: Manage your party.
     usage: /party <invite|accept|deny|leave|disband|list|chat|invites|private|spectate> [player|message]

@@ -1,5 +1,19 @@
 # Combined RCD changelog
 
+## 19 November 2026 — PulseGames 0.11.3
+
+Author: **AurorasChaos (on behalf of Player Ready)**.
+
+- Grinch Hunt: native red tree beacon alarms with safe cloned-world restoration;
+  surface-aware fading particle soles; configurable footprint spacing/lifetimes,
+  quieter rate-limited alarms and role/objective hints. Major balance rules retained.
+- Present Panic: named toy/paper/team-bow recipe cards, order slip, inventory
+  swatches and completion lore; dimmed named station icons with personal next-step
+  particles, arrow/distance, tutorial and `/play help`. Wrong choices preserve cargo;
+  guided delivery waits for a complete recipe; stolen gifts need the new team's bow.
+- Separate runtime flags default off with UUID canaries. One authorised release
+  targets MinigamesTest only; actual test/deployment receipts are in the ops record.
+
 ## 17 November 2026 — PulseGames 0.11.2 / PulseNetwork 0.2.8
 
 Author: **AurorasChaos (on behalf of Player Ready)**.
