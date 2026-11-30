@@ -38,7 +38,7 @@ final class LinkPrompt {
 
     static String message(boolean bedrock) {
         return bedrock
-            ? "Link your Java account so your progress follows you between Bedrock and Java: type /linkaccount. Hide this reminder: /linkprompt off"
-            : "Also play on Bedrock? Link your accounts so your progress is shared: type /linkaccount. Hide this reminder: /linkprompt off";
+            ? "Link your Java account so your progress follows you: on Java run /linkaccount <your Bedrock gamertag> to get a code, then here run /linkaccount <your Java username> <code>. Hide this: /linkprompt off"
+            : "Also play on Bedrock? Run /linkaccount <your Bedrock gamertag> to get a code, then on Bedrock run /linkaccount <your Java username> <code>. Hide this: /linkprompt off";
     }
 }

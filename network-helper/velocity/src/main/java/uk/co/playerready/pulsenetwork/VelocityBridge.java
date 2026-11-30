@@ -21,7 +21,7 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-@Plugin(id="pulsenetwork", name="PulseNetwork", version="0.2.10", description="Public chat relay and minigame queue joins", authors={"AurorasChaos (on behalf of Player Ready)"},
+@Plugin(id="pulsenetwork", name="PulseNetwork", version="0.2.11", description="Public chat relay and minigame queue joins", authors={"AurorasChaos (on behalf of Player Ready)"},
         dependencies = {@com.velocitypowered.api.plugin.Dependency(id="floodgate", optional=true),
                 @com.velocitypowered.api.plugin.Dependency(id="luckperms", optional=true)})
 public final class VelocityBridge {
@@ -134,7 +134,7 @@ public final class VelocityBridge {
             if (a.equalsIgnoreCase("off") || a.equalsIgnoreCase("on")) {
                 linkPrompt.off(p.getUniqueId(), a.equalsIgnoreCase("off"));
                 p.sendMessage(Component.text(a.equalsIgnoreCase("off") ? "Link reminders hidden. /linkprompt on brings them back." : "Link reminders back on (once a day).", NamedTextColor.GRAY));
-            } else p.sendMessage(Component.text("Usage: /linkprompt off|on. To link accounts use /linkaccount.", NamedTextColor.GRAY));
+            } else p.sendMessage(Component.text("Usage: /linkprompt off|on. To link accounts: /linkaccount <Bedrock gamertag> on Java, then /linkaccount <Java username> <code> on Bedrock.", NamedTextColor.GRAY));
         });
         commands.register(commands.metaBuilder("queues").plugin(this).build(), (SimpleCommand) invocation -> {
             if (invocation.source() instanceof Player p) showQueues(p, invocation.arguments().length > 0 && invocation.arguments()[0].equalsIgnoreCase("chat"));

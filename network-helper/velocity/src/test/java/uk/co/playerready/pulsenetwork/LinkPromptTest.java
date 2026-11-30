@@ -21,4 +21,10 @@ class LinkPromptTest {
         assertFalse(p.due(id, Long.MAX_VALUE - 1));
         p.off(id, false); assertTrue(p.due(id, System.currentTimeMillis() + LinkPrompt.DAY_MS + 1));
     }
+    @Test void messagesShowFullLinkaccountSyntax() {
+        assertTrue(LinkPrompt.message(false).contains("/linkaccount <your Bedrock gamertag>"));
+        assertTrue(LinkPrompt.message(false).contains("/linkaccount <your Java username> <code>"));
+        assertTrue(LinkPrompt.message(true).contains("/linkaccount <your Bedrock gamertag>"));
+        assertTrue(LinkPrompt.message(true).contains("/linkaccount <your Java username> <code>"));
+    }
 }
